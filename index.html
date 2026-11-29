@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060c14" />
+  <meta name="description" content="Interactive 3D AI-Powered Sustainable Café & Solar Microgrid Simulation built with Three.js and WebGL for desktop and mobile browsers." />
+  <title>Solaris AI Café — 3D Sustainable Microgrid Simulation</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1420'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%23fbbf24'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2310b981' stroke-width='4' stroke-dasharray='8 6'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Fullscreen Three.js 3D Viewport -->
+  <canvas id="cafe-canvas"></canvas>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay">
+    <div class="loading-card">
+      <div class="loading-logo">☀ SOLARIS AI CAFÉ</div>
+      <div class="loading-sub">Loading Compressed 3D Models &amp; Solar Microgrid Physics</div>
+      <div class="loading-bar"><div id="loading-bar-fill"></div></div>
+      <div id="loading-status">Initializing WebGL scene…</div>
+    </div>
+  </div>
+
+  <!-- Hover Component Tooltip (Desktop) -->
+  <div id="hover-tooltip"></div>
+
+  <!-- Top Header Bar -->
+  <header class="top-bar glass">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <div>
+        <div class="brand-title">SOLARIS AI CAFÉ</div>
+        <div class="brand-sub">Net-Zero Solar Microgrid &amp; Autonomous Hospitality Twin</div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div id="order-status-pill" class="status-pill">Monitoring — AI Demand Prediction Active</div>
+      <button id="btn-trigger-order" class="btn-primary">☕ <span class="btn-label-full">Simulate AI Order</span><span class="btn-label-short">Order</span></button>
+      <button id="btn-start-tour" class="btn-ghost">▶ <span class="btn-label-full">Guided Tour</span><span class="btn-label-short">Tour</span></button>
+      <button id="btn-toggle-touch-pad" class="icon-btn mobile-only" title="Toggle Touch Joystick" aria-label="Toggle Touch Joystick">🕹</button>
+    </div>
+  </header>
+
+  <!-- Left Live Energy Dashboard (Auto-collapsed compact bar on mobile) -->
+  <aside class="dashboard glass">
+    <div class="panel-header">
+      <div class="panel-head-info">
+        <div class="panel-title">⚡ Energy Dashboard</div>
+        <div class="panel-sub desktop-only">9.0 kWp Bifacial PV · 40 kWh LiFePO4</div>
+        <div id="dash-mini-summary" class="mini-live-summary">☀ 0.0 kW · 🔋 67%</div>
+      </div>
+      <button id="btn-toggle-dash" class="icon-btn" title="Collapse/Expand" aria-label="Toggle Energy Dashboard">−</button>
+    </div>
+
+    <div id="dashboard-body" class="dashboard-body">
+      <!-- Primary KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Solar AC Gen</div>
+          <div id="kpi-solar" class="kpi-value text-amber">0.00 kW</div>
+          <div id="kpi-poa" class="kpi-sub">0 W/m² POA</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Café Load</div>
+          <div id="kpi-load" class="kpi-value text-cyan">0.00 kW</div>
+          <div class="kpi-sub">AI Smart Dispatch</div>
+        </div>
+        <div class="kpi-card full-span">
+          <div class="kpi-row">
+            <div>
+              <div class="kpi-label">Battery Storage (40 kWh)</div>
+              <div id="kpi-battery-flow" class="kpi-sub text-emerald">Standby</div>
+            </div>
+            <div id="kpi-battery" class="kpi-value text-emerald">67%</div>
+          </div>
+          <div class="battery-bar">
+            <div id="battery-bar-fill" style="width: 67%"></div>
+          </div>
+        </div>
+        <div class="kpi-card full-span">
+          <div class="kpi-row">
+            <span class="kpi-label">Grid Exchange</span>
+            <span id="kpi-grid" class="kpi-value text-emerald" style="font-size:0.9rem">0.00 kW</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini Sustainability KPIs -->
+      <div class="mini-kpi-row">
+        <div class="mini-kpi">
+          <span class="mini-label">Solar Self-Suff.</span>
+          <strong id="kpi-self-suff">100%</strong>
+        </div>
+        <div class="mini-kpi">
+          <span class="mini-label">CO₂ Avoided</span>
+          <strong id="kpi-co2">0.0 kg</strong>
+        </div>
+        <div class="mini-kpi">
+          <span class="mini-label">Saved Today</span>
+          <strong id="kpi-savings">$0.00</strong>
+        </div>
+      </div>
+
+      <!-- Real-Time Rolling Power Chart -->
+      <div class="chart-box">
+        <div class="chart-header">
+          <span>Power Telemetry (0–9.5 kW)</span>
+          <div class="chart-legend">
+            <span class="leg-item"><i class="dot amber"></i>Solar</span>
+            <span class="leg-item"><i class="dot cyan"></i>Load</span>
+          </div>
+        </div>
+        <svg viewBox="0 0 264 76" class="telemetry-svg" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="solarGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.38" />
+              <stop offset="100%" stop-color="#fbbf24" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          <line x1="0" y1="20" x2="264" y2="20" stroke="rgba(255,255,255,0.07)" stroke-width="1" />
+          <line x1="0" y1="48" x2="264" y2="48" stroke="rgba(255,255,255,0.07)" stroke-width="1" />
+          <path id="chart-solar-area" fill="url(#solarGrad)" d="" />
+          <path id="chart-solar-path" fill="none" stroke="#fbbf24" stroke-width="2" d="" />
+          <path id="chart-load-path" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="4 2" d="" />
+        </svg>
+      </div>
+
+      <!-- Solar Panel Tilt & Weather Controls -->
+      <div class="control-section">
+        <div class="control-row">
+          <label for="tilt-slider">Rooftop Tilt Angle</label>
+          <span id="tilt-value" class="accent-badge">28°</span>
+        </div>
+        <input id="tilt-slider" type="range" min="0" max="60" step="1" value="28" />
+
+        <div class="weather-pills">
+          <button class="pill active" data-weather="clear">☀ Clear</button>
+          <button class="pill" data-weather="partlyCloudy">⛅ Cloudy</button>
+          <button class="pill" data-weather="overcast">☁ Overcast</button>
+        </div>
+
+        <div class="toggle-list">
+          <label class="toggle-item">
+            <input type="checkbox" id="chk-auto-track" />
+            <span>AI Solar Tilt Tracking</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="chk-eco-mode" checked />
+            <span>AI Eco-Mode Load Optimization</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="chk-flow-lines" checked />
+            <span>3D Electricity Flow Conduits</span>
+          </label>
+        </div>
+
+        <!-- Adaptive Graphics Quality Control -->
+        <div class="quality-row">
+          <div>
+            <label for="quality-select" class="quality-label">Graphics</label>
+            <div id="quality-badge" class="quality-badge">Auto · 60 FPS</div>
+          </div>
+          <select id="quality-select" class="quality-select" aria-label="Graphics Quality">
+            <option value="auto" selected>Auto (Adaptive)</option>
+            <option value="high">High (2× DPR + Shadows)</option>
+            <option value="medium">Medium (Balanced)</option>
+            <option value="low">Low (Mobile Boost)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Right Cinematic Component Inspector Drawer (Bottom Sheet on Mobile) -->
+  <aside id="inspector-panel" class="inspector glass">
+    <div class="insp-top">
+      <span id="insp-badge" class="cat-badge">Component</span>
+      <button id="btn-insp-close" class="icon-btn" title="Close (Esc)" aria-label="Close Inspector">✕</button>
+    </div>
+
+    <h2 id="insp-title" class="insp-title">Component Name</h2>
+    <p id="insp-summary" class="insp-summary"></p>
+
+    <div class="insp-section-title">Live Telemetry</div>
+    <div id="insp-live-grid" class="live-grid"></div>
+
+    <div id="insp-actions" class="insp-actions"></div>
+
+    <div class="insp-section-title">Engineering Specifications</div>
+    <div id="insp-specs-list" class="specs-list"></div>
+
+    <div class="sustain-callout">
+      <div class="sustain-head">🌿 Sustainability Impact</div>
+      <p id="insp-sustain"></p>
+    </div>
+
+    <div class="insp-tour-bar">
+      <button id="btn-tour-prev" class="btn-ghost small">◀ Prev</button>
+      <span id="insp-tour-index" class="tour-counter">1 / 11</span>
+      <button id="btn-tour-next" class="btn-ghost small">Next ▶</button>
+    </div>
+  </aside>
+
+  <!-- Touch Virtual Joystick & Altitude Controls (Mobile / Tablet) -->
+  <div id="touch-controls" class="touch-controls" aria-label="Touch Movement Controls">
+    <div id="touch-joy-pad" class="touch-joy-pad">
+      <div class="touch-joy-ring"></div>
+      <div id="touch-joy-knob" class="touch-joy-knob"></div>
+    </div>
+    <div class="touch-elev-stack">
+      <button id="btn-elev-up" class="touch-elev-btn" aria-label="Move Up">▲</button>
+      <button id="btn-elev-down" class="touch-elev-btn" aria-label="Move Down">▼</button>
+    </div>
+  </div>
+
+  <!-- Bottom Floating Day/Night & Camera Navigation Dock -->
+  <footer class="bottom-dock glass">
+    <div class="dock-section time-section">
+      <div class="time-meta">
+        <span id="sim-time-display" class="clock-text">10:30 AM</span>
+        <span id="sim-sun-elev" class="elev-text">☀ 54° Elev</span>
+      </div>
+      <input id="time-slider" type="range" min="0" max="23.95" step="0.05" value="10.5" title="Day / Night Cycle Time" />
+      <div class="time-btns">
+        <button id="btn-play-pause" class="mini-btn">⏸ Pause</button>
+        <button id="btn-speed" class="mini-btn">1×</button>
+        <button class="mini-btn" data-time-preset="6.3">Sunrise</button>
+        <button class="mini-btn" data-time-preset="12.2">Noon</button>
+        <button class="mini-btn" data-time-preset="18.2">Sunset</button>
+        <button class="mini-btn" data-time-preset="22.0">Night</button>
+      </div>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <div class="dock-section cam-section">
+      <div class="cam-pills">
+        <button class="cam-btn active" data-cam-preset="exterior">1 Exterior</button>
+        <button class="cam-btn" data-cam-preset="interior">2 Interior</button>
+        <button class="cam-btn" data-cam-preset="rooftop">3 Rooftop Solar</button>
+        <button class="cam-btn" data-cam-preset="energyRoom">4 Energy Room</button>
+        <button class="cam-btn" data-cam-preset="barista">5 Robo-Barista</button>
+      </div>
+      <div class="controls-hint desktop-only">
+        Move: <b>WASD</b> · Up/Down: <b>Q/E</b> · Sprint: <b>Shift</b> · Orbit: <b>Drag</b> · Inspect: <b>Click any 3D object</b>
+      </div>
+      <div class="controls-hint mobile-only">
+        Drag to Orbit · Pinch to Zoom · Tap any 3D Component to Inspect
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
