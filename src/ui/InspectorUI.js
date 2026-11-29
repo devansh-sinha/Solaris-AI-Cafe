@@ -96,6 +96,8 @@ export class InspectorUI {
   _handleAction(info, actionId) {
     if (actionId === 'toggleAppliance' && info.applianceKey) {
       this.engine.toggleAppliance(info.applianceKey);
+    } else if (actionId === 'runAppliance' && info.applianceKey) {
+      this.engine.triggerApplianceRun(info.applianceKey, 12.0);
     } else if (actionId === 'toggleAutoTrack') {
       this.engine.autoTrackTilt = !this.engine.autoTrackTilt;
     } else if (actionId === 'togglePanels') {

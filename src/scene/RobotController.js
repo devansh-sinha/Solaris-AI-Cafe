@@ -63,7 +63,7 @@ export class RobotController {
     this.time += safeDt;
 
     // Trigger periodic background AI order when café is operating
-    if (engine.appliances.kiosks.enabled && engine.appliances.espresso.enabled) {
+    if (engine.robotics.kiosksEnabled && engine.appliances.espresso.enabled) {
       this.autoOrderTimer -= safeDt;
       if (this.autoOrderTimer <= 0) {
         this.autoOrderTimer = 26.0;
@@ -73,14 +73,13 @@ export class RobotController {
     }
 
     // 1. Animate 6-Axis Robotic Barista Arm
-    if (this.baristaRoot && engine.appliances.roboBarista.enabled) {
-      const busy = engine.appliances.roboBarista.activeTimer > 0;
+    if (this.baristaRoot && engine.robotics.baristaEnabled) {
+      const busy = engine.robotics.baristaTimer > 0 || engine.appliances.espresso.activeNow;
       const speed = busy ? 2.4 : 0.75;
       const amp = busy ? 1.0 : 0.35;
       const t = this.time * speed;
 
       if (this.baristaJoints.turret) {
-        // Swing smoothly between espresso machine (-X) and pickup counter (+X)
         this.baristaJoints.turret.rotation.y = Math.sin(t * 0.7) * 0.85 * amp;
       }
       if (this.baristaJoints.upper) {
@@ -95,15 +94,13 @@ export class RobotController {
     }
 
     // 2. Animate Autonomous LIDAR Serving Robot
-    if (this.serverRoot && engine.appliances.roboServer.enabled) {
-      // Spin 360° LIDAR dome continuously
+    if (this.serverRoot && engine.robotics.serverEnabled) {
       if (this.serverLidar) {
         this.serverLidar.rotation.y += safeDt * 5.2;
       }
 
       if (this.pauseTimer > 0) {
         this.pauseTimer -= safeDt;
-        // Subtle friendly idle hover micro-bob
         this.serverRoot.position.y = 0.22 + Math.sin(this.time * 4.0) * 0.004;
       } else {
         const target = this.waypoints[this.currentWpIndex];
@@ -114,12 +111,11 @@ export class RobotController {
 
         if (dist < 0.08) {
           this.currentWpIndex = (this.currentWpIndex + 1) % this.waypoints.length;
-          // Pause longer at guest tables & pickup counter
           this.pauseTimer = (this.currentWpIndex === 0 || this.currentWpIndex === 2 || this.currentWpIndex === 4)
             ? 2.8
             : 0.4;
         } else {
-          const speedBoost = engine.appliances.roboServer.activeTimer > 0 ? 1.32 : 0.85;
+          const speedBoost = engine.robotics.serverTimer > 0 ? 1.32 : 0.85;
           const step = Math.min(dist, this.cruiseSpeed * speedBoost * safeDt);
           pos.x += (dx / dist) * step;
           pos.z += (dz / dist) * step;

@@ -193,13 +193,26 @@ export class EnergyFlowVisual {
       !charging
     );
 
-    // 3. Café Bar & Appliances Load
-    const barLoad = engine.appliances.espresso.currentKw + engine.appliances.roboBarista.currentKw + engine.appliances.fridge.currentKw;
+    // 3. Café Kitchen & Bar Appliances Load (Espresso, Grinder, Microwave, Griller, Blender, Fridge)
+    const a = engine.appliances;
+    const barLoad =
+      (a.espresso ? a.espresso.currentKw : 0) +
+      (a.coffeeGrinder ? a.coffeeGrinder.currentKw : 0) +
+      (a.microwave ? a.microwave.currentKw : 0) +
+      (a.sandwichGriller ? a.sandwichGriller.currentKw : 0) +
+      (a.blender ? a.blender.currentKw : 0) +
+      (a.refrigerator ? a.refrigerator.currentKw : 0);
     this._animateStream('inverterToBar', barLoad, dt, 0x38bdf8, false);
 
-    // 4. AI Kiosks & Lighting Load
-    const kioskLoad = engine.appliances.kiosks.currentKw + engine.appliances.hvacLighting.currentKw * 0.4;
-    this._animateStream('inverterToKiosk', kioskLoad, dt, 0x2dd4bf, false);
+    // 4. Café Comfort, Lighting & IT Load (AC, 4 Ceiling Fans, 12 LEDs, Exhaust, Water Purifier, POS/Router)
+    const facilityLoad =
+      (a.airConditioner ? a.airConditioner.currentKw : 0) +
+      (a.ceilingFans ? a.ceilingFans.currentKw : 0) +
+      (a.ledLights ? a.ledLights.currentKw : 0) +
+      (a.exhaustFan ? a.exhaustFan.currentKw : 0) +
+      (a.waterPurifier ? a.waterPurifier.currentKw : 0) +
+      (a.posRouter ? a.posRouter.currentKw : 0);
+    this._animateStream('inverterToKiosk', facilityLoad, dt, 0x2dd4bf, false);
 
     // 5. City Grid Export (+) vs Import (-)
     const exporting = t.gridFlowKw >= 0;

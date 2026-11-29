@@ -148,13 +148,31 @@
             <span>AI Solar Tilt Tracking</span>
           </label>
           <label class="toggle-item">
-            <input type="checkbox" id="chk-eco-mode" checked />
-            <span>AI Eco-Mode Load Optimization</span>
+            <input type="checkbox" id="chk-eco-mode" />
+            <span>AI Eco-Mode (-15% HVAC/Fans/LEDs)</span>
           </label>
           <label class="toggle-item">
             <input type="checkbox" id="chk-flow-lines" checked />
             <span>3D Electricity Flow Conduits</span>
           </label>
+        </div>
+
+        <!-- 12-Appliance Datasheet Load Breakdown (26.03 kWh/day) -->
+        <div class="appliance-sheet">
+          <div class="sheet-header">
+            <div>
+              <div class="sheet-title">📋 Café Appliances (12)</div>
+              <div id="appliance-active-badge" class="sheet-sub">0/12 On · 0 W</div>
+            </div>
+            <button id="btn-toggle-sheet" class="mini-btn" type="button">Hide</button>
+          </div>
+          <div id="appliance-sheet-wrap" class="sheet-wrap">
+            <div id="appliance-sheet-list" class="sheet-list"></div>
+            <div class="sheet-footer">
+              <span>Datasheet Total</span>
+              <strong id="appliance-total-kwh">26.03 kWh/day</strong>
+            </div>
+          </div>
         </div>
 
         <!-- Adaptive Graphics Quality Control -->

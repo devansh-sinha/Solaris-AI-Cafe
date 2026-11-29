@@ -382,12 +382,8 @@ def build_cafe_building():
             mx = -1.1 + m_i * 0.62
             add_cylinder(f"ShelfMug_{sh_i}_{m_i}", 0.055, 0.11, loc=(mx, 5.42, sh_z + 0.08), mat=m_ceramic)
 
-    # Suspended Architectural Pendant Lights over the Bar & Seating
-    pendant_locs = [(-0.8, 2.35), (1.2, 2.35), (3.2, 2.35), (-3.0, -2.2), (1.5, -2.5), (5.0, -1.8)]
-    for p_i, (px, py) in enumerate(pendant_locs):
-        add_cylinder(f"PendantCord_{p_i}", 0.01, 1.25, loc=(px, py, 3.45), mat=m_aluminum)
-        add_cylinder(f"PendantShade_{p_i}", 0.24, 0.18, radius2=0.08, loc=(px, py, 2.82), mat=m_brass)
-        add_sphere(f"PendantBulb_{p_i}", 0.065, loc=(px, py, 2.74), mat=m_led_warm)
+    # Note: Exactly 12 clickable architectural LED lights (led_light.glb) and 4 spinning
+    # ceiling fans (ceiling_fan.glb) are placed in Three.js to match the café appliance datasheet.
 
     export_glb("cafe_building.glb")
 
@@ -850,6 +846,272 @@ def build_indoor_planter():
 
 
 # ---------------------------------------------------------------------------
+# 12. ARCHITECTURAL 12W LED LIGHT FIXTURE (Qty: 12 in Café)
+# ---------------------------------------------------------------------------
+
+def build_led_light():
+    clear_scene()
+
+    m_alum = make_mat("LedFixtureAlum", (0.13, 0.14, 0.16), roughness=0.32, metallic=0.84)
+    m_brass = make_mat("LedFixtureBrass", (0.78, 0.60, 0.27), roughness=0.25, metallic=0.9)
+    m_bulb = make_mat("LedBulbGlow", (1.0, 0.90, 0.70), roughness=0.12,
+                      emission=(1.0, 0.88, 0.62), emission_strength=4.2)
+
+    # Ceiling mount at Z=0 hanging down to Z=-0.62
+    add_cylinder("LedCanopy", 0.09, 0.04, loc=(0, 0, -0.02), mat=m_alum)
+    add_cylinder("LedRod", 0.012, 0.44, loc=(0, 0, -0.24), mat=m_alum)
+    add_cylinder("LedShade", 0.20, 0.14, radius2=0.075, loc=(0, 0, -0.50), mat=m_brass)
+    add_sphere("LedDiffuser", 0.075, loc=(0, 0, -0.57), scale=(1.0, 1.0, 0.7), mat=m_bulb)
+
+    export_glb("led_light.glb", protected_names={"LedDiffuser"})
+
+
+# ---------------------------------------------------------------------------
+# 13. COMMERCIAL 65W CEILING FAN (Qty: 4 in Café, Animated FanBlades)
+# ---------------------------------------------------------------------------
+
+def build_ceiling_fan():
+    clear_scene()
+
+    m_metal = make_mat("FanMotorMetal", (0.16, 0.17, 0.20), roughness=0.3, metallic=0.85)
+    m_oak = make_mat("FanOakBlade", (0.56, 0.37, 0.21), roughness=0.42)
+    m_brass = make_mat("FanBrassRing", (0.76, 0.58, 0.26), roughness=0.26, metallic=0.9)
+
+    # Ceiling mount at Z=0 hanging down to Z=-0.36
+    add_cylinder("FanCanopy", 0.11, 0.05, loc=(0, 0, -0.025), mat=m_metal)
+    add_cylinder("FanDownrod", 0.022, 0.26, loc=(0, 0, -0.16), mat=m_metal)
+
+    blades = add_empty("FanBlades", loc=(0, 0, -0.32))
+    add_cylinder("FanHub", 0.14, 0.09, loc=(0, 0, 0), mat=m_metal, parent=blades)
+    add_cylinder("FanAccent", 0.146, 0.02, loc=(0, 0, -0.02), mat=m_brass, parent=blades)
+    for i in range(4):
+        ang = i * (math.pi / 2)
+        bx = math.cos(ang) * 0.44
+        by = math.sin(ang) * 0.44
+        add_box(f"Blade_{i}", (0.66, 0.15, 0.016), loc=(bx, by, -0.01),
+                rot=(0.14, 0, ang), mat=m_oak, bevel=0.006, parent=blades)
+
+    export_glb("ceiling_fan.glb")
+
+
+# ---------------------------------------------------------------------------
+# 14. COMMERCIAL 250W BURR COFFEE GRINDER (Qty: 1)
+# ---------------------------------------------------------------------------
+
+def build_coffee_grinder():
+    clear_scene()
+
+    m_body = make_mat("GrinderDark", (0.12, 0.14, 0.16), roughness=0.3, metallic=0.72)
+    m_chrome = make_mat("GrinderChrome", (0.85, 0.87, 0.89), roughness=0.16, metallic=0.92)
+    m_hopper = make_mat("GrinderHopperGlass", (0.20, 0.14, 0.10), roughness=0.1, alpha=0.42)
+    m_beans = make_mat("GrinderBeans", (0.17, 0.09, 0.05), roughness=0.74)
+    m_oled = make_mat("GrinderOLED", (0.16, 0.90, 0.72), roughness=0.1,
+                      emission=(0.16, 0.92, 0.72), emission_strength=3.0)
+
+    add_box("GrinderBase", (0.24, 0.30, 0.05), loc=(0, 0, 0.025), mat=m_body, bevel=0.008)
+    add_cylinder("GrinderTower", 0.095, 0.30, loc=(0, 0.03, 0.20), mat=m_body)
+    add_box("GrinderChute", (0.08, 0.12, 0.10), loc=(0, -0.07, 0.25), mat=m_chrome, bevel=0.008)
+    add_box("GrinderDisplay", (0.07, 0.015, 0.045), loc=(0, -0.132, 0.27), mat=m_oled)
+    add_box("GrinderFork", (0.09, 0.09, 0.015), loc=(0, -0.09, 0.12), mat=m_chrome)
+    add_cylinder("GrinderBeansFill", 0.085, 0.13, radius2=0.115, loc=(0, 0.03, 0.43), mat=m_beans)
+    add_cylinder("GrinderHopper", 0.075, 0.24, radius2=0.135, loc=(0, 0.03, 0.47), mat=m_hopper)
+    add_cylinder("GrinderLid", 0.14, 0.022, loc=(0, 0.03, 0.60), mat=m_body)
+
+    export_glb("coffee_grinder.glb")
+
+
+# ---------------------------------------------------------------------------
+# 15. COMMERCIAL 1,200W MICROWAVE OVEN (Qty: 1)
+# ---------------------------------------------------------------------------
+
+def build_microwave():
+    clear_scene()
+
+    m_steel = make_mat("MicroSteel", (0.76, 0.79, 0.82), roughness=0.26, metallic=0.86)
+    m_dark = make_mat("MicroChassis", (0.14, 0.15, 0.17), roughness=0.38, metallic=0.55)
+    m_door = make_mat("MicroGlassDoor", (0.06, 0.08, 0.10), roughness=0.08, coat=0.85)
+    m_led = make_mat("MicroTimerLED", (0.18, 0.96, 0.62), roughness=0.1,
+                     emission=(0.18, 0.98, 0.62), emission_strength=3.6)
+
+    # 0.56m W x 0.42m D x 0.34m H
+    add_box("MicroBody", (0.56, 0.42, 0.34), loc=(0, 0, 0.17), mat=m_steel, bevel=0.014)
+    add_box("MicroDoorFrame", (0.38, 0.03, 0.29), loc=(-0.07, -0.21, 0.17), mat=m_dark, bevel=0.008)
+    add_box("MicroWindow", (0.31, 0.015, 0.21), loc=(-0.07, -0.222, 0.17), mat=m_door)
+    add_box("MicroHandle", (0.022, 0.045, 0.22), loc=(0.095, -0.24, 0.17), mat=m_steel, bevel=0.005)
+    add_box("MicroControlPanel", (0.13, 0.02, 0.29), loc=(0.20, -0.21, 0.17), mat=m_dark, bevel=0.006)
+    add_box("MicroTimer", (0.09, 0.01, 0.042), loc=(0.20, -0.222, 0.25), mat=m_led)
+    add_cylinder("MicroDial", 0.025, 0.025, loc=(0.20, -0.228, 0.12), rot=(math.pi / 2, 0, 0), mat=m_steel)
+
+    export_glb("microwave.glb")
+
+
+# ---------------------------------------------------------------------------
+# 16. COMMERCIAL 1,500W SANDWICH GRILLER / PANINI PRESS (Qty: 1)
+# ---------------------------------------------------------------------------
+
+def build_sandwich_griller():
+    clear_scene()
+
+    m_steel = make_mat("GrillSteel", (0.80, 0.82, 0.85), roughness=0.22, metallic=0.90)
+    m_plate = make_mat("GrillCastIron", (0.12, 0.12, 0.13), roughness=0.58, metallic=0.65)
+    m_handle = make_mat("GrillHandle", (0.08, 0.08, 0.09), roughness=0.45)
+    m_heat = make_mat("GrillHeatLED", (1.0, 0.45, 0.10), roughness=0.1,
+                      emission=(1.0, 0.48, 0.12), emission_strength=4.0)
+
+    # Base + ribbed cast-iron plates + slightly hinged upper press
+    add_box("GrillBase", (0.44, 0.38, 0.10), loc=(0, 0, 0.05), mat=m_steel, bevel=0.012)
+    add_box("GrillBotPlate", (0.38, 0.30, 0.03), loc=(0, -0.01, 0.115), mat=m_plate)
+    for r in range(8):
+        add_box(f"GrillRib_{r}", (0.36, 0.015, 0.012), loc=(0, -0.12 + r * 0.034, 0.135), mat=m_plate)
+    # Upper press angled slightly open (14 deg)
+    ang = math.radians(-14)
+    add_box("GrillTopPlate", (0.38, 0.30, 0.03), loc=(0, 0.0, 0.20), rot=(ang, 0, 0), mat=m_plate)
+    add_box("GrillTopLid", (0.42, 0.34, 0.06), loc=(0, 0.01, 0.24), rot=(ang, 0, 0), mat=m_steel, bevel=0.014)
+    add_box("GrillHandleBar", (0.34, 0.035, 0.032), loc=(0, -0.22, 0.22), mat=m_handle, bevel=0.008)
+    for sx in [-0.14, 0.14]:
+        add_box(f"GrillArm_{sx}", (0.025, 0.12, 0.025), loc=(sx, -0.17, 0.22), mat=m_steel)
+    add_box("GrillHeatIndicator", (0.05, 0.015, 0.018), loc=(-0.12, -0.195, 0.055), mat=m_heat)
+    add_cylinder("GrillDial", 0.024, 0.025, loc=(0.12, -0.195, 0.055), rot=(math.pi / 2, 0, 0), mat=m_handle)
+
+    export_glb("sandwich_griller.glb")
+
+
+# ---------------------------------------------------------------------------
+# 17. COMMERCIAL 500W SMOOTHIE BLENDER (Qty: 1)
+# ---------------------------------------------------------------------------
+
+def build_blender():
+    clear_scene()
+
+    m_base = make_mat("BlendBase", (0.14, 0.16, 0.19), roughness=0.3, metallic=0.65)
+    m_chrome = make_mat("BlendAccent", (0.82, 0.85, 0.88), roughness=0.2, metallic=0.88)
+    m_jar = make_mat("BlendPitcherGlass", (0.86, 0.94, 0.96), roughness=0.06, alpha=0.28)
+    m_smoothie = make_mat("MatchaSmoothie", (0.32, 0.68, 0.36), roughness=0.25)
+    m_lid = make_mat("BlendLid", (0.09, 0.10, 0.12), roughness=0.4)
+    m_led = make_mat("BlendLED", (0.15, 0.92, 0.68), roughness=0.1,
+                     emission=(0.15, 0.95, 0.70), emission_strength=3.2)
+
+    add_box("BlendMotorBase", (0.22, 0.24, 0.18), loc=(0, 0, 0.09), mat=m_base, bevel=0.022)
+    add_box("BlendFrontPlate", (0.16, 0.015, 0.10), loc=(0, -0.122, 0.09), mat=m_chrome, bevel=0.005)
+    add_box("BlendStatusLED", (0.07, 0.01, 0.016), loc=(0, -0.132, 0.12), mat=m_led)
+    add_cylinder("BlendBladeCollar", 0.072, 0.04, loc=(0, 0, 0.19), mat=m_lid)
+    add_cylinder("BlendFill", 0.068, 0.18, radius2=0.088, loc=(0, 0, 0.30), mat=m_smoothie)
+    add_cylinder("BlendPitcher", 0.078, 0.28, radius2=0.105, loc=(0, 0, 0.35), mat=m_jar)
+    add_box("BlendHandle", (0.024, 0.07, 0.20), loc=(0.115, 0, 0.35), mat=m_lid, bevel=0.006)
+    add_cylinder("BlendLidTop", 0.108, 0.032, loc=(0, 0, 0.50), mat=m_lid)
+
+    export_glb("blender.glb")
+
+
+# ---------------------------------------------------------------------------
+# 18. WALL-MOUNTED 40W UV+RO WATER PURIFIER (Qty: 1)
+# ---------------------------------------------------------------------------
+
+def build_water_purifier():
+    clear_scene()
+
+    m_white = make_mat("PurifierWhite", (0.93, 0.95, 0.97), roughness=0.22, coat=0.55)
+    m_dark = make_mat("PurifierTrim", (0.14, 0.16, 0.20), roughness=0.35, metallic=0.6)
+    m_water = make_mat("PurifierWaterWindow", (0.12, 0.68, 0.96), roughness=0.08,
+                       emission=(0.10, 0.62, 0.95), emission_strength=1.8)
+    m_uv = make_mat("PurifierUVLed", (0.14, 0.95, 0.65), roughness=0.1,
+                    emission=(0.14, 0.98, 0.65), emission_strength=4.0)
+
+    # Compact sleek wall-mount dispenser (0.38m W x 0.26m D x 0.52m H)
+    add_box("PurifierBody", (0.38, 0.26, 0.52), loc=(0, 0, 0.26), mat=m_white, bevel=0.025)
+    add_box("PurifierWaterPanel", (0.28, 0.02, 0.26), loc=(0, -0.132, 0.33), mat=m_water, bevel=0.008)
+    add_box("PurifierUVBar", (0.18, 0.015, 0.022), loc=(0, -0.142, 0.48), mat=m_uv)
+    add_box("PurifierTapRecess", (0.18, 0.04, 0.12), loc=(0, -0.125, 0.10), mat=m_dark, bevel=0.006)
+    add_cylinder("PurifierSpout", 0.016, 0.07, loc=(0, -0.16, 0.12), rot=(math.pi / 4, 0, 0), mat=m_dark)
+
+    export_glb("water_purifier.glb")
+
+
+# ---------------------------------------------------------------------------
+# 19. 60W POS TERMINAL & DUAL-ANTENNA WI-FI ROUTER (Qty: 1)
+# ---------------------------------------------------------------------------
+
+def build_pos_router():
+    clear_scene()
+
+    m_dark = make_mat("PosMatteBlack", (0.11, 0.12, 0.14), roughness=0.32, metallic=0.65)
+    m_alum = make_mat("PosAlum", (0.76, 0.78, 0.81), roughness=0.26, metallic=0.88)
+    m_screen = make_mat("PosTouchScreen", (0.08, 0.20, 0.28), roughness=0.08,
+                        emission=(0.14, 0.76, 0.92), emission_strength=2.2)
+    m_wifi = make_mat("RouterLinkLED", (0.14, 0.96, 0.60), roughness=0.1,
+                      emission=(0.14, 0.98, 0.60), emission_strength=4.5)
+
+    # POS Cash Drawer + Angled 15" Touchscreen Terminal
+    add_box("PosCashDrawer", (0.40, 0.36, 0.09), loc=(-0.10, 0, 0.045), mat=m_dark, bevel=0.008)
+    add_box("PosStand", (0.10, 0.10, 0.18), loc=(-0.10, 0.04, 0.18), mat=m_alum, bevel=0.01)
+    add_box("PosMonitorFrame", (0.34, 0.035, 0.24), loc=(-0.10, -0.02, 0.31), rot=(0.35, 0, 0), mat=m_dark, bevel=0.01)
+    add_box("PosScreen", (0.30, 0.01, 0.20), loc=(-0.10, -0.038, 0.31), rot=(0.35, 0, 0), mat=m_screen)
+
+    # High-Speed Dual-Antenna Wi-Fi Router beside POS
+    add_box("RouterBody", (0.22, 0.15, 0.042), loc=(0.28, 0.04, 0.021), mat=m_dark, bevel=0.008)
+    add_box("RouterLED", (0.12, 0.01, 0.012), loc=(0.28, -0.036, 0.025), mat=m_wifi)
+    for ax in [0.20, 0.36]:
+        add_cylinder(f"RouterAnt_{ax}", 0.008, 0.22, loc=(ax, 0.11, 0.13), rot=(-0.15, 0, 0), mat=m_dark)
+
+    export_glb("pos_router.glb")
+
+
+# ---------------------------------------------------------------------------
+# 20. COMMERCIAL 100W KITCHEN EXHAUST FAN (Qty: 1, Animated ExhaustBlades)
+# ---------------------------------------------------------------------------
+
+def build_exhaust_fan():
+    clear_scene()
+
+    m_frame = make_mat("ExhaustSteel", (0.24, 0.26, 0.29), roughness=0.34, metallic=0.82)
+    m_blade = make_mat("ExhaustBladeMetal", (0.72, 0.75, 0.78), roughness=0.25, metallic=0.90)
+    m_led = make_mat("ExhaustLED", (0.20, 0.94, 0.70), roughness=0.1,
+                     emission=(0.20, 0.95, 0.70), emission_strength=3.5)
+
+    # Wall-mounted square housing (0.58m W x 0.16m D x 0.58m H, faces -Y -> +Z in Three.js)
+    add_box("ExFrameTop", (0.58, 0.16, 0.06), loc=(0, 0, 0.26), mat=m_frame, bevel=0.008)
+    add_box("ExFrameBot", (0.58, 0.16, 0.06), loc=(0, 0, -0.26), mat=m_frame, bevel=0.008)
+    add_box("ExFrameL", (0.06, 0.16, 0.46), loc=(-0.26, 0, 0), mat=m_frame, bevel=0.008)
+    add_box("ExFrameR", (0.06, 0.16, 0.46), loc=(0.26, 0, 0), mat=m_frame, bevel=0.008)
+    add_box("ExBackPlate", (0.50, 0.02, 0.50), loc=(0, 0.07, 0), mat=m_frame)
+    add_box("ExStatusLED", (0.06, 0.015, 0.018), loc=(0.20, -0.085, -0.26), mat=m_led)
+
+    # Spinning Impeller Rotor (rotates around local Y in Blender -> Z in Three.js)
+    rotor = add_empty("ExhaustBlades", loc=(0, -0.01, 0))
+    add_cylinder("ExHub", 0.07, 0.08, loc=(0, 0, 0), rot=(math.pi / 2, 0, 0), mat=m_frame, parent=rotor)
+    for i in range(6):
+        ang = i * (math.pi / 3)
+        bx = math.cos(ang) * 0.145
+        bz = math.sin(ang) * 0.145
+        add_box(f"ExBlade_{i}", (0.17, 0.014, 0.075), loc=(bx, 0, bz),
+                rot=(0.35, ang, 0), mat=m_blade, bevel=0.003, parent=rotor)
+
+    export_glb("exhaust_fan.glb")
+
+
+# ---------------------------------------------------------------------------
+# 21. COMMERCIAL 1,500W SPLIT-UNIT AIR CONDITIONER (Qty: 1)
+# ---------------------------------------------------------------------------
+
+def build_air_conditioner():
+    clear_scene()
+
+    m_white = make_mat("ACPearlWhite", (0.94, 0.95, 0.97), roughness=0.22, coat=0.55)
+    m_vent = make_mat("ACVentDark", (0.12, 0.14, 0.17), roughness=0.45)
+    m_disp = make_mat("ACTempLED", (0.20, 0.88, 1.0), roughness=0.1,
+                      emission=(0.22, 0.90, 1.0), emission_strength=4.2)
+
+    # Sleek indoor inverter split AC unit (1.28m W x 0.28m D x 0.36m H, faces -Y -> +Z)
+    add_box("ACChassis", (1.28, 0.28, 0.36), loc=(0, 0, 0.18), mat=m_white, bevel=0.028)
+    add_box("ACIntakeTop", (1.16, 0.14, 0.025), loc=(0, 0.02, 0.365), mat=m_vent)
+    add_box("ACVentSlot", (1.14, 0.05, 0.06), loc=(0, -0.132, 0.065), mat=m_vent)
+    add_box("ACLouver", (1.12, 0.02, 0.045), loc=(0, -0.155, 0.052), rot=(-0.45, 0, 0), mat=m_white, bevel=0.005)
+    add_box("ACTempDisplay", (0.14, 0.012, 0.048), loc=(0.36, -0.145, 0.21), mat=m_disp)
+
+    export_glb("air_conditioner.glb")
+
+
+# ---------------------------------------------------------------------------
 # Main Build Entrypoint
 # ---------------------------------------------------------------------------
 
@@ -866,4 +1128,14 @@ if __name__ == "__main__":
     build_smart_fridge()
     build_cafe_table_set()
     build_indoor_planter()
-    print("=== ALL 11 GLB ASSETS GENERATED SUCCESSFULLY ===")
+    build_led_light()
+    build_ceiling_fan()
+    build_coffee_grinder()
+    build_microwave()
+    build_sandwich_griller()
+    build_blender()
+    build_water_purifier()
+    build_pos_router()
+    build_exhaust_fan()
+    build_air_conditioner()
+    print("=== ALL 21 DRACO GLB ASSETS GENERATED SUCCESSFULLY ===")

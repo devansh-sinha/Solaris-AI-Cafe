@@ -1,7 +1,10 @@
+import { APPLIANCE_DATASHEET } from '../simulation/SolarEngine.js';
+
 /**
  * Live Energy Dashboard & Simulation Controls UI.
  * Displays real-time solar power, café load, battery SoC, grid exchange,
- * rolling SVG telemetry chart, Day/Night controls, Weather, Panel Tilt, and AI controls.
+ * rolling SVG telemetry chart, interactive 12-appliance datasheet (26.03 kWh/day),
+ * Day/Night controls, Weather, Panel Tilt, and Adaptive Graphics controls.
  */
 export class DashboardUI {
   constructor(engine, callbacks) {
@@ -41,13 +44,19 @@ export class DashboardUI {
       dashBody: document.getElementById('dashboard-body'),
       dashMiniSummary: document.getElementById('dash-mini-summary'),
       qualitySelect: document.getElementById('quality-select'),
-      qualityBadge: document.getElementById('quality-badge')
+      qualityBadge: document.getElementById('quality-badge'),
+      applianceList: document.getElementById('appliance-sheet-list'),
+      applianceTotalKwh: document.getElementById('appliance-total-kwh'),
+      applianceActiveBadge: document.getElementById('appliance-active-badge'),
+      btnToggleSheet: document.getElementById('btn-toggle-sheet'),
+      sheetWrap: document.getElementById('appliance-sheet-wrap')
     };
 
     this.speeds = [0.25, 0.75, 2.0];
     this.speedLabels = ['1×', '3×', '8×'];
     this.speedIndex = 0;
     this.isDraggingTime = false;
+    this.sheetRowEls = {};
 
     // Auto-collapse dashboard on compact mobile viewports so 3D viewport stays unobstructed
     if (window.innerWidth <= 900 && this.el.dashBody) {
@@ -55,7 +64,70 @@ export class DashboardUI {
       if (this.el.btnToggleDash) this.el.btnToggleDash.textContent = '+';
     }
 
+    this._buildApplianceSheet();
     this._bindControls();
+  }
+
+  _buildApplianceSheet() {
+    if (!this.el.applianceList) return;
+    this.el.applianceList.innerHTML = '';
+
+    for (const item of APPLIANCE_DATASHEET) {
+      const row = document.createElement('div');
+      row.className = 'app-row';
+      row.dataset.key = item.key;
+
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = true;
+      chk.title = `Toggle ${item.name}`;
+      chk.addEventListener('click', (e) => e.stopPropagation());
+      chk.addEventListener('change', () => {
+        this.engine.appliances[item.key].enabled = chk.checked;
+        if (!chk.checked) this.engine.appliances[item.key].activeTimer = 0;
+        this.engine.update(0.001);
+        this.render();
+      });
+
+      const dot = document.createElement('span');
+      dot.className = 'app-dot';
+
+      const nameWrap = document.createElement('div');
+      nameWrap.className = 'app-name-wrap';
+      nameWrap.innerHTML = `<span class="app-name">${item.name}</span><span class="app-meta">${item.qty}×${item.unitPowerW}W · ${item.hoursPerDay}h</span>`;
+
+      const rightWrap = document.createElement('div');
+      rightWrap.className = 'app-right';
+      const liveW = document.createElement('span');
+      liveW.className = 'app-live-w';
+      liveW.textContent = '0 W';
+      const kwh = document.createElement('span');
+      kwh.className = 'app-kwh';
+      kwh.textContent = `${item.dailyKwh.toFixed(2)} kWh`;
+      rightWrap.appendChild(liveW);
+      rightWrap.appendChild(kwh);
+
+      row.appendChild(chk);
+      row.appendChild(dot);
+      row.appendChild(nameWrap);
+      row.appendChild(rightWrap);
+
+      row.addEventListener('click', () => {
+        if (this.callbacks.onSelectComponent) {
+          this.callbacks.onSelectComponent(item.componentId);
+        }
+      });
+
+      this.el.applianceList.appendChild(row);
+      this.sheetRowEls[item.key] = { row, chk, dot, liveW, kwh };
+    }
+
+    if (this.el.btnToggleSheet && this.el.sheetWrap) {
+      this.el.btnToggleSheet.addEventListener('click', () => {
+        const collapsed = this.el.sheetWrap.classList.toggle('collapsed');
+        this.el.btnToggleSheet.textContent = collapsed ? 'Show' : 'Hide';
+      });
+    }
   }
 
   setCollapsed(flag) {
@@ -253,6 +325,23 @@ export class DashboardUI {
     this.el.valOrderStatus.textContent = t.activeOrderStatus;
     if (this.el.dashMiniSummary) {
       this.el.dashMiniSummary.textContent = `☀ ${t.solarAcKw.toFixed(1)} kW · 🔋 ${t.batterySocPct.toFixed(0)}%`;
+    }
+
+    // Update interactive 12-Appliance Datasheet Load Table
+    if (this.el.applianceTotalKwh) {
+      this.el.applianceTotalKwh.textContent = `${t.enabledDailyKwh.toFixed(2)} kWh/day`;
+    }
+    if (this.el.applianceActiveBadge) {
+      this.el.applianceActiveBadge.textContent = `${t.activeApplianceCount}/12 On · ${t.totalLoadW.toLocaleString()} W`;
+    }
+    for (const item of APPLIANCE_DATASHEET) {
+      const refs = this.sheetRowEls[item.key];
+      const app = this.engine.appliances[item.key];
+      if (!refs || !app) continue;
+      refs.chk.checked = app.enabled;
+      refs.row.classList.toggle('is-off', !app.enabled);
+      refs.dot.className = `app-dot ${!app.enabled ? 'off' : app.activeNow ? 'active' : 'standby'}`;
+      refs.liveW.textContent = `${app.currentW.toLocaleString()} W`;
     }
 
     this._updateChart();

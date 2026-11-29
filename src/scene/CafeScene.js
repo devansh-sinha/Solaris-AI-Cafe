@@ -22,6 +22,9 @@ export class CafeScene {
 
     this.interactiveRoots = [];     // Clickable 3D roots tagged with userData.componentId
     this.solarTiltNodes = [];       // All 18 rooftop SolarTiltAssembly pivot nodes
+    this.ceilingFanRotors = [];     // All 4 animated Ceiling Fan rotors
+    this.exhaustFanRotor = null;    // Animated Kitchen Exhaust Fan impeller
+    this.ledBulbMaterials = [];     // Materials for the 12 ceiling LED bulbs
     this.batteryLedMesh = null;
     this.batteryLedBaseScaleY = 1;
     this.interiorLights = [];
@@ -364,7 +367,17 @@ export class CafeScene {
       'smart_espresso.glb',
       'smart_fridge.glb',
       'cafe_table_set.glb',
-      'indoor_planter.glb'
+      'indoor_planter.glb',
+      'led_light.glb',
+      'ceiling_fan.glb',
+      'coffee_grinder.glb',
+      'microwave.glb',
+      'sandwich_griller.glb',
+      'blender.glb',
+      'water_purifier.glb',
+      'pos_router.glb',
+      'exhaust_fan.glb',
+      'air_conditioner.glb'
     ];
 
     const loaded = {};
@@ -501,6 +514,97 @@ export class CafeScene {
       this.scene.add(pl);
     }
 
+    // ---------------- ALL REMAINING DATASHEET APPLIANCES ----------------
+
+    // 12. Exactly 12 LED Lights (12 x 12W) in a clean 3x4 architectural ceiling grid
+    const ledTemplate = loaded['led_light.glb'];
+    const ledGroup = new THREE.Group();
+    ledGroup.name = 'CafeLedLights12';
+    const ledCols = [-3.2, -0.4, 2.4, 5.2];
+    const ledRows = [-2.35, 0.55, 3.35];
+    for (const lz of ledRows) {
+      for (const lx of ledCols) {
+        const fixture = ledTemplate.clone(true);
+        fixture.position.set(lx, 3.88, lz);
+        const bulb = fixture.getObjectByName('LedDiffuser');
+        if (bulb && bulb.material && !this.ledBulbMaterials.includes(bulb.material)) {
+          this.ledBulbMaterials.push(bulb.material);
+        }
+        ledGroup.add(fixture);
+      }
+    }
+    this._tagInteractive(ledGroup, 'led_lights');
+    this.scene.add(ledGroup);
+
+    // 13. Exactly 4 Animated Ceiling Fans (4 x 65W) in a 2x2 ceiling grid
+    const fanTemplate = loaded['ceiling_fan.glb'];
+    const fanGroup = new THREE.Group();
+    fanGroup.name = 'CafeCeilingFans4';
+    const fanCoords = [
+      [-1.8, 3.88, -0.8],
+      [3.8, 3.88, -0.8],
+      [-1.8, 3.88, 2.4],
+      [3.8, 3.88, 2.4]
+    ];
+    for (const [fx, fy, fz] of fanCoords) {
+      const fan = fanTemplate.clone(true);
+      fan.position.set(fx, fy, fz);
+      const rotor = fan.getObjectByName('FanBlades');
+      if (rotor) this.ceilingFanRotors.push(rotor);
+      fanGroup.add(fan);
+    }
+    this._tagInteractive(fanGroup, 'ceiling_fans');
+    this.scene.add(fanGroup);
+
+    // 14. Commercial 250W Burr Coffee Grinder (next to Espresso Machine on main counter)
+    const grinder = loaded['coffee_grinder.glb'];
+    grinder.position.set(-0.70, 1.26, -2.35);
+    this._tagInteractive(grinder, 'coffee_grinder');
+    this.scene.add(grinder);
+
+    // 15. Commercial 1,200W Microwave Oven (on Back-Bar Credenza)
+    const microwave = loaded['microwave.glb'];
+    microwave.position.set(-0.65, 1.20, -5.18);
+    this._tagInteractive(microwave, 'microwave');
+    this.scene.add(microwave);
+
+    // 16. Commercial 1,500W Sandwich Griller / Panini Press (on Back-Bar Credenza)
+    const griller = loaded['sandwich_griller.glb'];
+    griller.position.set(0.55, 1.20, -5.18);
+    this._tagInteractive(griller, 'sandwich_griller');
+    this.scene.add(griller);
+
+    // 17. Commercial 500W Smoothie Blender (on Main Counter right of Robo-Barista)
+    const blender = loaded['blender.glb'];
+    blender.position.set(2.55, 1.26, -2.35);
+    this._tagInteractive(blender, 'blender');
+    this.scene.add(blender);
+
+    // 18. Wall-Mounted 40W UV+RO Water Purifier (on Back-Bar Wall)
+    const purifier = loaded['water_purifier.glb'];
+    purifier.position.set(2.40, 1.85, -5.46);
+    this._tagInteractive(purifier, 'water_purifier');
+    this.scene.add(purifier);
+
+    // 19. 60W POS Terminal & Dual-Antenna Wi-Fi Router (on West end of Main Counter)
+    const posRouter = loaded['pos_router.glb'];
+    posRouter.position.set(-1.60, 1.26, -2.25);
+    this._tagInteractive(posRouter, 'pos_router');
+    this.scene.add(posRouter);
+
+    // 20. Commercial 100W Kitchen Exhaust Fan (mounted high on Back Wall above Griller)
+    const exhaust = loaded['exhaust_fan.glb'];
+    exhaust.position.set(0.55, 3.15, -5.52);
+    this.exhaustFanRotor = exhaust.getObjectByName('ExhaustBlades');
+    this._tagInteractive(exhaust, 'exhaust_fan');
+    this.scene.add(exhaust);
+
+    // 21. Commercial 1,500W Inverter Split Air Conditioner (mounted high on Back-East Wall)
+    const acUnit = loaded['air_conditioner.glb'];
+    acUnit.position.set(4.40, 3.15, -5.46);
+    this._tagInteractive(acUnit, 'air_conditioner');
+    this.scene.add(acUnit);
+
     // Free Draco WASM worker pool after all GLBs are decoded
     if (this.dracoLoader) {
       this.dracoLoader.dispose();
@@ -583,14 +687,32 @@ export class CafeScene {
     this.hemiLight.intensity = 0.25 + dayFactor * 0.72 * weatherPreset.skyBrightness;
     this.starMat.opacity = THREE.MathUtils.clamp((nightFactor - 0.35) * 1.4, 0, 0.92);
 
-    // Warm Interior Café Lighting & Outdoor Solar Bollards ramp up seamlessly at dusk/night!
-    const lightsOn = engine.appliances.hvacLighting.enabled;
-    const nightBoost = 0.45 + nightFactor * 1.45;
+    // Warm Interior Café Lighting (driven by the 12 LED lights datasheet item) & Outdoor Solar Bollards
+    const ledsActive = engine.appliances.ledLights && engine.appliances.ledLights.activeNow;
+    const nightBoost = 0.48 + nightFactor * 1.48;
     for (const pt of this.interiorLights) {
-      pt.intensity = lightsOn ? pt.userData.baseIntensity * nightBoost : 0.08;
+      pt.intensity = ledsActive ? pt.userData.baseIntensity * nightBoost : 0.12;
+    }
+    for (const mat of this.ledBulbMaterials) {
+      if (mat && 'emissiveIntensity' in mat) {
+        mat.emissiveIntensity = ledsActive ? 4.2 : 0.15;
+      }
     }
     for (const bm of this.bollardEmissives) {
       bm.emissiveIntensity = 0.2 + nightFactor * 3.8;
+    }
+
+    // Animate all 4 Ceiling Fans when active
+    if (engine.appliances.ceilingFans && engine.appliances.ceilingFans.activeNow) {
+      const spin = dt * 6.5;
+      for (const rotor of this.ceilingFanRotors) {
+        rotor.rotation.y += spin;
+      }
+    }
+
+    // Animate Commercial Exhaust Fan impeller when active
+    if (this.exhaustFanRotor && engine.appliances.exhaustFan && engine.appliances.exhaustFan.activeNow) {
+      this.exhaustFanRotor.rotation.z += dt * 11.0;
     }
   }
 }

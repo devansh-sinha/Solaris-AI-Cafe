@@ -1,8 +1,19 @@
 /**
  * Physics-based Solar Photovoltaic & Microgrid Simulation Engine
- * Models solar geometry, Air Mass clear-sky irradiance, tilted Plane-of-Array (POA),
- * NOCT cell temperature derating, hybrid MPPT inverter conversion, LiFePO4 battery storage,
- * and dynamic AI-managed commercial café electrical loads.
+ * Calibrated 1-to-1 to the Café Electrical Load Datasheet (12 Appliances, 26.03 kWh/day):
+ *   1. LED lights         : 12 x   12 W x 10.0 h/day = 1.44 kWh/day
+ *   2. Ceiling fans       :  4 x   65 W x 10.0 h/day = 2.60 kWh/day
+ *   3. Refrigerator       :  1 x  180 W x 24.0 h/day = 1.73 kWh/day (40% compressor duty)
+ *   4. Espresso machine   :  1 x 1500 W x  4.0 h/day = 6.00 kWh/day
+ *   5. Coffee grinder     :  1 x  250 W x  1.0 h/day = 0.25 kWh/day
+ *   6. Microwave          :  1 x 1200 W x  0.5 h/day = 0.60 kWh/day
+ *   7. Sandwich griller   :  1 x 1500 W x  2.0 h/day = 3.00 kWh/day
+ *   8. Blender            :  1 x  500 W x  0.5 h/day = 0.25 kWh/day
+ *   9. Water purifier     :  1 x   40 W x  6.0 h/day = 0.24 kWh/day
+ *  10. POS and router     :  1 x   60 W x 12.0 h/day = 0.72 kWh/day
+ *  11. Exhaust fan        :  1 x  100 W x  8.0 h/day = 0.80 kWh/day
+ *  12. Air conditioner    :  1 x 1500 W x  8.0 h/day = 8.40 kWh/day (70% inverter duty)
+ *  TOTAL                  :                           26.03 kWh/day
  */
 
 export const WEATHER_PRESETS = {
@@ -32,122 +43,240 @@ export const WEATHER_PRESETS = {
   }
 };
 
+export const APPLIANCE_DATASHEET = [
+  {
+    key: 'ledLights',
+    componentId: 'led_lights',
+    name: 'LED lights',
+    qty: 12,
+    unitPowerW: 12,
+    hoursPerDay: 10,
+    dutyFactor: 1.0,
+    dailyKwh: 1.44,
+    windows: [[8.0, 12.0], [16.0, 22.0]] // 4h + 6h = 10h/day
+  },
+  {
+    key: 'ceilingFans',
+    componentId: 'ceiling_fans',
+    name: 'Ceiling fans',
+    qty: 4,
+    unitPowerW: 65,
+    hoursPerDay: 10,
+    dutyFactor: 1.0,
+    dailyKwh: 2.60,
+    windows: [[9.0, 19.0]] // 10h/day
+  },
+  {
+    key: 'refrigerator',
+    componentId: 'smart_fridge',
+    name: 'Refrigerator',
+    qty: 1,
+    unitPowerW: 180,
+    hoursPerDay: 24,
+    dutyFactor: 1.73 / (0.18 * 24), // 0.40046 compressor duty -> exact 1.73 kWh/day
+    dailyKwh: 1.73,
+    windows: [[0.0, 24.0]] // 24h/day
+  },
+  {
+    key: 'espresso',
+    componentId: 'smart_espresso',
+    name: 'Espresso machine',
+    qty: 1,
+    unitPowerW: 1500,
+    hoursPerDay: 4,
+    dutyFactor: 1.0,
+    dailyKwh: 6.00,
+    windows: [[8.0, 10.5], [14.0, 15.5]] // 2.5h + 1.5h = 4h/day
+  },
+  {
+    key: 'coffeeGrinder',
+    componentId: 'coffee_grinder',
+    name: 'Coffee grinder',
+    qty: 1,
+    unitPowerW: 250,
+    hoursPerDay: 1,
+    dutyFactor: 1.0,
+    dailyKwh: 0.25,
+    windows: [[8.5, 9.0], [14.5, 15.0]] // 0.5h + 0.5h = 1h/day
+  },
+  {
+    key: 'microwave',
+    componentId: 'microwave',
+    name: 'Microwave',
+    qty: 1,
+    unitPowerW: 1200,
+    hoursPerDay: 0.5,
+    dutyFactor: 1.0,
+    dailyKwh: 0.60,
+    windows: [[12.0, 12.5]] // 0.5h/day
+  },
+  {
+    key: 'sandwichGriller',
+    componentId: 'sandwich_griller',
+    name: 'Sandwich griller',
+    qty: 1,
+    unitPowerW: 1500,
+    hoursPerDay: 2,
+    dutyFactor: 1.0,
+    dailyKwh: 3.00,
+    windows: [[11.5, 13.5]] // 2h/day
+  },
+  {
+    key: 'blender',
+    componentId: 'blender',
+    name: 'Blender',
+    qty: 1,
+    unitPowerW: 500,
+    hoursPerDay: 0.5,
+    dutyFactor: 1.0,
+    dailyKwh: 0.25,
+    windows: [[15.0, 15.5]] // 0.5h/day
+  },
+  {
+    key: 'waterPurifier',
+    componentId: 'water_purifier',
+    name: 'Water purifier',
+    qty: 1,
+    unitPowerW: 40,
+    hoursPerDay: 6,
+    dutyFactor: 1.0,
+    dailyKwh: 0.24,
+    windows: [[8.0, 14.0]] // 6h/day
+  },
+  {
+    key: 'posRouter',
+    componentId: 'pos_router',
+    name: 'POS and router',
+    qty: 1,
+    unitPowerW: 60,
+    hoursPerDay: 12,
+    dutyFactor: 1.0,
+    dailyKwh: 0.72,
+    windows: [[8.0, 20.0]] // 12h/day
+  },
+  {
+    key: 'exhaustFan',
+    componentId: 'exhaust_fan',
+    name: 'Exhaust fan',
+    qty: 1,
+    unitPowerW: 100,
+    hoursPerDay: 8,
+    dutyFactor: 1.0,
+    dailyKwh: 0.80,
+    windows: [[9.0, 17.0]] // 8h/day
+  },
+  {
+    key: 'airConditioner',
+    componentId: 'air_conditioner',
+    name: 'Air conditioner',
+    qty: 1,
+    unitPowerW: 1500,
+    hoursPerDay: 8,
+    dutyFactor: 8.40 / (1.5 * 8), // 0.70 inverter compressor duty -> exact 8.40 kWh/day
+    dailyKwh: 8.40,
+    windows: [[11.0, 19.0]] // 8h/day
+  }
+];
+
+export const DATASHEET_TOTAL_KWH = 26.03;
+
+function isWithinWindows(hours, windows) {
+  for (const [start, end] of windows) {
+    if (hours >= start && hours < end) return true;
+  }
+  return false;
+}
+
 export class SolarEngine {
   constructor() {
-    // Location & Solar Array Specs
-    this.latitudeDeg = 34.0;      // Mid-latitude sunbelt (e.g., 34°N)
-    this.declinationDeg = 16.5;   // Late spring / early summer solar path
-    this.panelCount = 18;         // 3 rows x 6 panels on rooftop
-    this.panelAreaM2 = 2.2;       // 2.0m x 1.1m commercial bifacial panel
-    this.panelEfficiencySTC = 0.2273; // ~500 Wp per panel -> 9.0 kWp total array
-    this.tempCoeff = -0.0034;     // -0.34% / °C (N-Type TOPCon)
-    this.noct = 44;               // Nominal Operating Cell Temperature (°C)
-    this.soilingFactor = 0.97;    // Clean hydrophobic glass
-    this.albedo = 0.24;           // Reflective cool-roof & sedum green deck
+    // Location & Rooftop Solar Array Specs
+    this.latitudeDeg = 34.0;
+    this.declinationDeg = 16.5;
+    this.panelCount = 18;             // 3 rows x 6 panels on rooftop
+    this.panelAreaM2 = 2.2;
+    this.panelEfficiencySTC = 0.2273; // 9.0 kWp total commercial array
+    this.tempCoeff = -0.0034;
+    this.noct = 44;
+    this.soilingFactor = 0.97;
+    this.albedo = 0.24;
 
     // Interactive Controls
-    this.timeHours = 10.5;        // Start at bright morning (10:30 AM)
+    this.timeHours = 12.15;           // Start at lively lunch/midday (12:09 PM)
     this.timePaused = false;
-    this.timeSpeed = 0.25;        // Simulated hours per real second (0.25 = 15 min/s)
-    this.tiltDeg = 28;            // Panel tilt angle (degrees)
-    this.panelAzimuthDeg = 180;   // South-facing
-    this.autoTrackTilt = false;   // AI dynamic tilt optimizer
+    this.timeSpeed = 0.25;            // Simulated hours per real second
+    this.tiltDeg = 28;
+    this.panelAzimuthDeg = 180;
+    this.autoTrackTilt = false;
     this.weather = 'clear';
-    this.ecoMode = true;          // AI Energy Optimization active by default
+    this.ecoMode = false;             // Default OFF so initial load matches datasheet 100% exactly (user can toggle AI Eco-Mode ON to compare savings!)
     this.panelsEnabled = true;
 
-    // Battery Storage (Commercial LiFePO4 Wall)
+    // Battery Storage (Commercial LiFePO4 Wall — 40 kWh gives ~1.5 days autonomy for 26.03 kWh/day café)
     this.batteryCapacityKwh = 40.0;
-    this.batteryEnergyKwh = 26.8; // Start at 67% SoC
+    this.batteryEnergyKwh = 26.8;     // Start at 67% SoC
     this.batteryMinSoc = 0.10;
     this.batteryMaxChargeKw = 8.0;
     this.batteryMaxDischargeKw = 10.0;
     this.batteryEfficiency = 0.95;
 
-    // Appliances (individually controllable via 3D component inspector)
-    this.appliances = {
-      espresso: {
-        name: 'Smart Induction Espresso',
+    // Build all 12 Datasheet Appliances cleanly
+    this.appliances = {};
+    for (const item of APPLIANCE_DATASHEET) {
+      this.appliances[item.key] = {
+        ...item,
+        totalRatedW: item.qty * item.unitPowerW,
         enabled: true,
-        baseKw: 0.42,
-        peakKw: 2.35,
-        currentKw: 0.42,
+        activeNow: false,
+        currentW: 0,
+        currentKw: 0,
         activeTimer: 0
-      },
-      fridge: {
-        name: 'Low-E Smart Display Fridge',
-        enabled: true,
-        baseKw: 0.62,
-        peakKw: 0.95,
-        currentKw: 0.62,
-        activeTimer: 0
-      },
-      kiosks: {
-        name: 'AI Ordering Kiosks (x2)',
-        enabled: true,
-        baseKw: 0.26,
-        peakKw: 0.40,
-        currentKw: 0.26,
-        activeTimer: 0
-      },
-      roboBarista: {
-        name: '6-Axis Robotic Barista',
-        enabled: true,
-        baseKw: 0.16,
-        peakKw: 0.88,
-        currentKw: 0.16,
-        activeTimer: 0
-      },
-      roboServer: {
-        name: 'Autonomous Serving Robot',
-        enabled: true,
-        baseKw: 0.14,
-        peakKw: 0.42,
-        currentKw: 0.14,
-        activeTimer: 0
-      },
-      hvacLighting: {
-        name: 'Smart HVAC & Circadian LEDs',
-        enabled: true,
-        baseKw: 0.65,
-        peakKw: 1.65,
-        currentKw: 0.85,
-        activeTimer: 0
-      }
+      };
+    }
+
+    // Auxiliary robotics animation timers (visual café operations driven by AI orders)
+    this.robotics = {
+      kioskTimer: 0,
+      baristaTimer: 0,
+      serverTimer: 0,
+      kiosksEnabled: true,
+      baristaEnabled: true,
+      serverEnabled: true
     };
 
     // Real-time Telemetry Snapshot
     this.telemetry = {
-      sunElevationDeg: 45,
-      sunAzimuthDeg: 135,
-      sunVector: { x: 0.5, y: 0.7, z: 0.5 },
+      sunElevationDeg: 70,
+      sunAzimuthDeg: 185,
+      sunVector: { x: 0, y: 0.95, z: 0.3 },
       ghiWm2: 0,
       dniWm2: 0,
       poaWm2: 0,
-      ambientTempC: 24,
-      cellTempC: 42,
+      ambientTempC: 26,
+      cellTempC: 48,
       dcPowerKw: 0,
       solarAcKw: 0,
       inverterEfficiency: 0.97,
       totalLoadKw: 0,
-      batteryFlowKw: 0,     // >0 charging, <0 discharging
+      totalLoadW: 0,
+      activeApplianceCount: 0,
+      datasheetDailyKwh: DATASHEET_TOTAL_KWH,
+      enabledDailyKwh: DATASHEET_TOTAL_KWH,
+      batteryFlowKw: 0,
       batterySocPct: 67,
-      gridFlowKw: 0,        // >0 exporting to grid, <0 importing from grid
+      gridFlowKw: 0,
       selfSufficiencyPct: 100,
-      dailySolarKwh: 14.2,
-      dailyLoadKwh: 11.4,
-      co2SavedKg: 5.96,
-      costSavedUsd: 3.12,
+      dailySolarKwh: 16.4,
+      dailyLoadKwh: 12.8,
+      co2SavedKg: 6.89,
+      costSavedUsd: 3.61,
       ordersCompleted: 18,
-      activeOrderStatus: 'Idle — Ready for AI Order'
+      activeOrderStatus: 'Datasheet Schedule Active — 26.03 kWh/day'
     };
 
-    // History ring buffer for live dashboard chart
     this.history = [];
     this.historyTimer = 0;
     this.simElapsedSec = 0;
 
-    // Seed initial history so chart renders immediately on startup
     this._seedInitialHistory();
     this.update(0.016);
   }
@@ -155,31 +284,71 @@ export class SolarEngine {
   _seedInitialHistory() {
     const savedTime = this.timeHours;
     for (let i = 36; i >= 1; i--) {
-      const sampleTime = (savedTime - i * 0.15 + 24) % 24;
+      const sampleTime = (savedTime - i * 0.25 + 24) % 24;
       const snap = this._computeSolarInstant(sampleTime, this.tiltDeg);
-      const loadEst = 1.9 + 0.55 * Math.sin((sampleTime - 7) * 0.45);
+      const loadKw = this._computeScheduledLoadKw(sampleTime);
       this.history.push({
         time: sampleTime,
         solarKw: snap.solarAcKw,
-        loadKw: Math.max(1.1, loadEst),
-        socPct: Math.min(100, Math.max(15, 58 + (i < 18 ? (18 - i) * 0.5 : 0)))
+        loadKw,
+        socPct: 62
       });
     }
   }
 
+  _computeScheduledLoadKw(hours) {
+    let sumW = 0;
+    for (const item of APPLIANCE_DATASHEET) {
+      if (isWithinWindows(hours, item.windows)) {
+        sumW += item.qty * item.unitPowerW * item.dutyFactor;
+      }
+    }
+    return sumW / 1000;
+  }
+
   triggerCoffeeOrder(source = 'AI Kiosk') {
-    this.appliances.kiosks.activeTimer = 5.0;
-    this.appliances.espresso.activeTimer = 9.0;
-    this.appliances.roboBarista.activeTimer = 9.0;
-    this.appliances.roboServer.activeTimer = 14.0;
+    // Realistic café order activates Coffee Grinder, Espresso Machine, Sandwich Griller, Blender & Microwave briefly!
+    this.appliances.coffeeGrinder.activeTimer = 7.0;
+    this.appliances.espresso.activeTimer = 10.0;
+    this.appliances.sandwichGriller.activeTimer = 8.0;
+    this.appliances.blender.activeTimer = 6.0;
+    this.appliances.microwave.activeTimer = 5.0;
+
+    this.robotics.kioskTimer = 5.0;
+    this.robotics.baristaTimer = 10.0;
+    this.robotics.serverTimer = 14.0;
+
     this.telemetry.ordersCompleted += 1;
-    this.telemetry.activeOrderStatus = `${source}: Brewing Oat Cortado → Serving Robot Dispatched`;
+    this.telemetry.activeOrderStatus = `${source}: Grinding & Brewing Espresso + Panini → Serving Bot Dispatched`;
+  }
+
+  triggerApplianceRun(key, durationSec = 10.0) {
+    const app = this.appliances[key];
+    if (!app) return;
+    app.enabled = true;
+    app.activeTimer = durationSec;
+    this.telemetry.activeOrderStatus = `Testing ${app.name} (${app.totalRatedW.toLocaleString()} W)`;
   }
 
   toggleAppliance(key) {
     if (this.appliances[key]) {
       this.appliances[key].enabled = !this.appliances[key].enabled;
+      if (!this.appliances[key].enabled) {
+        this.appliances[key].activeTimer = 0;
+      }
       return this.appliances[key].enabled;
+    }
+    if (key === 'kiosks') {
+      this.robotics.kiosksEnabled = !this.robotics.kiosksEnabled;
+      return this.robotics.kiosksEnabled;
+    }
+    if (key === 'roboBarista') {
+      this.robotics.baristaEnabled = !this.robotics.baristaEnabled;
+      return this.robotics.baristaEnabled;
+    }
+    if (key === 'roboServer') {
+      this.robotics.serverEnabled = !this.robotics.serverEnabled;
+      return this.robotics.serverEnabled;
     }
     return false;
   }
@@ -200,20 +369,17 @@ export class SolarEngine {
     const elevRad = Math.asin(Math.max(-1, Math.min(1, sinElev)));
     const elevDeg = elevRad / rad;
 
-    // Solar Azimuth (0=N, 90=E, 180=S, 270=W)
     let cosAz = (Math.sin(dec) - Math.sin(lat) * sinElev) / (Math.cos(lat) * Math.cos(elevRad) + 1e-6);
     cosAz = Math.max(-1, Math.min(1, cosAz));
     let azDeg = Math.acos(cosAz) / rad;
     if (hourAngle > 0) azDeg = 360 - azDeg;
 
-    // 3D Sun Direction Vector (Three.js: +Z is South, -Z is North, +X is East, +Y is Up)
     const azRad = azDeg * rad;
     const sunY = Math.sin(elevRad);
     const cosE = Math.cos(elevRad);
     const sunX = cosE * Math.sin(azRad);
     const sunZ = -cosE * Math.cos(azRad);
 
-    // Diurnal ambient temperature curve (peaks around 15:00)
     const preset = WEATHER_PRESETS[this.weather] || WEATHER_PRESETS.clear;
     const ambientTempC = 21.5 + 7.5 * Math.sin(((hours - 9.0) / 24.0) * Math.PI * 2) + preset.ambientOffset;
 
@@ -233,11 +399,9 @@ export class SolarEngine {
       };
     }
 
-    // Kasten-Young Air Mass & Meinel Clear Sky Model
     const airMass = 1.0 / (sinElev + 0.50572 * Math.pow(elevDeg + 6.07995, -1.6364));
     const clearDni = 1361 * Math.pow(0.7, Math.pow(Math.min(airMass, 38), 0.678));
 
-    // Dynamic gentle cloud drift modulation
     const cloudWave = 0.06 * Math.sin(this.simElapsedSec * 0.35 + hours * 2.1);
     const effCloud = Math.max(0, Math.min(0.95, preset.cloudCover + cloudWave));
 
@@ -246,7 +410,6 @@ export class SolarEngine {
     const dhiWm2 = clearDhi + clearDni * sinElev * effCloud * 0.28;
     const ghiWm2 = dniWm2 * sinElev + dhiWm2;
 
-    // Plane of Array (POA) Irradiance on Tilted South-Facing Panels
     const tiltRad = tiltDeg * rad;
     const panelAzRad = this.panelAzimuthDeg * rad;
     const cosIncidence =
@@ -258,15 +421,12 @@ export class SolarEngine {
     const reflectedPOA = ghiWm2 * this.albedo * ((1 - Math.cos(tiltRad)) / 2);
     const poaWm2 = Math.max(0, beamPOA + diffusePOA + reflectedPOA);
 
-    // NOCT Thermal Model & Temperature Derating
     const cellTempC = ambientTempC + ((this.noct - 20) / 800) * poaWm2;
     const tempFactor = Math.max(0.72, 1 + this.tempCoeff * (cellTempC - 25));
 
-    // DC Array Output (kW)
     const totalArea = this.panelCount * this.panelAreaM2;
     const dcPowerKw = (totalArea * this.panelEfficiencySTC * poaWm2 * tempFactor * this.soilingFactor) / 1000;
 
-    // Smart Hybrid Inverter MPPT Efficiency Curve
     const loadRatio = dcPowerKw / 9.0;
     const inverterEfficiency = dcPowerKw > 0.05
       ? Math.min(0.975, 0.91 + 0.065 * (1 - Math.exp(-loadRatio * 7.5)))
@@ -292,12 +452,10 @@ export class SolarEngine {
     const dt = Math.min(dtSeconds, 0.1);
     this.simElapsedSec += dt;
 
-    // Advance simulated time-of-day
     const dtHours = this.timePaused ? 0 : dt * this.timeSpeed;
     const prevHour = this.timeHours;
     this.timeHours = (this.timeHours + dtHours) % 24;
 
-    // Midnight daily counter rollover
     if (this.timeHours < prevHour && dtHours > 0) {
       this.telemetry.dailySolarKwh = 0;
       this.telemetry.dailyLoadKwh = 0;
@@ -305,7 +463,6 @@ export class SolarEngine {
       this.telemetry.costSavedUsd = 0;
     }
 
-    // Optional AI Auto-Tilt Tracking (optimizes tilt smoothly toward sun elevation)
     const prelimSolar = this._computeSolarInstant(this.timeHours, this.tiltDeg);
     if (this.autoTrackTilt && prelimSolar.elevDeg > 5) {
       const optimalTilt = Math.max(8, Math.min(58, 90 - prelimSolar.elevDeg));
@@ -314,74 +471,75 @@ export class SolarEngine {
 
     const solar = this._computeSolarInstant(this.timeHours, this.tiltDeg);
 
-    // Update appliance loads & timers
-    const ecoMult = this.ecoMode ? 0.78 : 1.0;
-    const isNight = solar.elevDeg < 6;
-    const isRushHour = (this.timeHours >= 8 && this.timeHours <= 11) || (this.timeHours >= 14 && this.timeHours <= 17);
+    // Tick auxiliary robotics animation timers
+    if (this.robotics.kioskTimer > 0) this.robotics.kioskTimer = Math.max(0, this.robotics.kioskTimer - dt);
+    if (this.robotics.baristaTimer > 0) this.robotics.baristaTimer = Math.max(0, this.robotics.baristaTimer - dt);
+    if (this.robotics.serverTimer > 0) this.robotics.serverTimer = Math.max(0, this.robotics.serverTimer - dt);
 
-    let totalLoadKw = 0;
+    // Evaluate ALL 12 Datasheet Appliances accurately
+    const ecoMult = this.ecoMode ? 0.85 : 1.0; // Optional AI Eco-Mode trims HVAC/fan/lighting draw by 15%
+    let totalLoadW = 0;
+    let activeApplianceCount = 0;
+    let enabledDailyKwh = 0;
 
-    for (const [key, app] of Object.entries(this.appliances)) {
+    for (const item of APPLIANCE_DATASHEET) {
+      const app = this.appliances[item.key];
       if (app.activeTimer > 0) {
         app.activeTimer = Math.max(0, app.activeTimer - dt);
       }
 
       if (!app.enabled) {
+        app.activeNow = false;
+        app.currentW = 0;
         app.currentKw = 0;
         continue;
       }
 
-      let load = app.baseKw;
-      if (key === 'espresso') {
-        load = app.activeTimer > 0
-          ? app.peakKw * (this.ecoMode ? 0.88 : 1.0)
-          : app.baseKw * (this.ecoMode ? 0.65 : 1.0);
-      } else if (key === 'fridge') {
-        const compCycle = Math.sin(this.simElapsedSec * 0.4) > 0.25 ? 1 : 0.45;
-        const heatFactor = 1 + Math.max(0, (solar.ambientTempC - 22) * 0.025);
-        load = app.baseKw * compCycle * heatFactor * (this.ecoMode ? 0.86 : 1.0);
-      } else if (key === 'kiosks') {
-        load = (app.activeTimer > 0 ? app.peakKw : app.baseKw) * (isNight ? 0.6 : 1.0);
-      } else if (key === 'roboBarista') {
-        load = app.activeTimer > 0 ? app.peakKw : app.baseKw * ecoMult;
-      } else if (key === 'roboServer') {
-        load = app.activeTimer > 0 ? app.peakKw : app.baseKw * ecoMult;
-      } else if (key === 'hvacLighting') {
-        const coolingKw = Math.max(0, (solar.ambientTempC - 21) * 0.095);
-        const lightingKw = isNight ? 0.52 : 0.14;
-        const crowdKw = isRushHour ? 0.24 : 0.08;
-        load = (app.baseKw * 0.4 + coolingKw + lightingKw + crowdKw) * ecoMult;
-      }
+      const ecoScale = (item.key === 'airConditioner' || item.key === 'ceilingFans' || item.key === 'ledLights')
+        ? ecoMult
+        : 1.0;
+      enabledDailyKwh += item.dailyKwh * ecoScale;
 
-      app.currentKw = Number(load.toFixed(3));
-      totalLoadKw += app.currentKw;
+      const scheduledOn = isWithinWindows(this.timeHours, item.windows);
+      const forcedOn = app.activeTimer > 0;
+      app.activeNow = scheduledOn || forcedOn;
+
+      if (app.activeNow) {
+        activeApplianceCount += 1;
+        // Forced run pulls full rated wattage; scheduled run applies datasheet duty factor (e.g. 40% fridge, 70% AC)
+        const factor = forcedOn ? 1.0 : item.dutyFactor;
+        app.currentW = Math.round(app.totalRatedW * factor * ecoScale);
+        app.currentKw = Number((app.currentW / 1000).toFixed(3));
+        totalLoadW += app.currentW;
+      } else {
+        app.currentW = 0;
+        app.currentKw = 0;
+      }
     }
 
-    if (this.appliances.roboServer.activeTimer <= 0 && this.appliances.espresso.activeTimer <= 0) {
-      this.telemetry.activeOrderStatus = 'Monitoring — AI Demand Prediction Active';
+    const totalLoadKw = totalLoadW / 1000;
+
+    if (this.robotics.serverTimer <= 0 && this.appliances.espresso.activeTimer <= 0) {
+      this.telemetry.activeOrderStatus = `12-Appliance Datasheet · ${enabledDailyKwh.toFixed(2)} kWh/day`;
     }
 
     // Microgrid Power Balance: Solar -> Load -> Battery -> Grid
     const netSolarMinusLoad = solar.solarAcKw - totalLoadKw;
-    let batteryFlowKw = 0; // + charging, - discharging
-    let gridFlowKw = 0;    // + export, - import
-
+    let batteryFlowKw = 0;
+    let gridFlowKw = 0;
     const minEnergy = this.batteryCapacityKwh * this.batteryMinSoc;
 
     if (netSolarMinusLoad >= 0) {
-      // Surplus solar: charge battery first
       if (this.batteryEnergyKwh < this.batteryCapacityKwh - 0.001) {
         batteryFlowKw = Math.min(netSolarMinusLoad, this.batteryMaxChargeKw);
         const addedKwh = batteryFlowKw * this.batteryEfficiency * dtHours;
         this.batteryEnergyKwh = Math.min(this.batteryCapacityKwh, this.batteryEnergyKwh + addedKwh);
         gridFlowKw = Math.max(0, netSolarMinusLoad - batteryFlowKw);
       } else {
-        // Battery full: export to city microgrid
         batteryFlowKw = 0;
         gridFlowKw = netSolarMinusLoad;
       }
     } else {
-      // Deficit: discharge battery down to reserve floor
       const deficitKw = -netSolarMinusLoad;
       if (this.batteryEnergyKwh > minEnergy + 0.001) {
         const dischargeKw = Math.min(deficitKw, this.batteryMaxDischargeKw);
@@ -401,14 +559,13 @@ export class SolarEngine {
       }
     }
 
-    // Accumulate daily energy & sustainability KPIs
     if (dtHours > 0) {
       const solarKwhStep = solar.solarAcKw * dtHours;
       const loadKwhStep = totalLoadKw * dtHours;
       this.telemetry.dailySolarKwh += solarKwhStep;
       this.telemetry.dailyLoadKwh += loadKwhStep;
-      this.telemetry.co2SavedKg += solarKwhStep * 0.42; // 0.42 kg CO2/kWh offset
-      this.telemetry.costSavedUsd += solarKwhStep * 0.22; // $0.22/kWh commercial tariff
+      this.telemetry.co2SavedKg += solarKwhStep * 0.42;
+      this.telemetry.costSavedUsd += solarKwhStep * 0.22;
     }
 
     const batterySocPct = (this.batteryEnergyKwh / this.batteryCapacityKwh) * 100;
@@ -417,7 +574,6 @@ export class SolarEngine {
       ? Math.max(0, Math.min(100, ((totalLoadKw - gridImportKw) / totalLoadKw) * 100))
       : 100;
 
-    // Publish telemetry
     Object.assign(this.telemetry, {
       sunElevationDeg: solar.elevDeg,
       sunAzimuthDeg: solar.azDeg,
@@ -431,13 +587,16 @@ export class SolarEngine {
       solarAcKw: solar.solarAcKw,
       inverterEfficiency: solar.inverterEfficiency,
       totalLoadKw,
+      totalLoadW,
+      activeApplianceCount,
+      datasheetDailyKwh: DATASHEET_TOTAL_KWH,
+      enabledDailyKwh: Number(enabledDailyKwh.toFixed(2)),
       batteryFlowKw,
       batterySocPct,
       gridFlowKw,
       selfSufficiencyPct
     });
 
-    // Record chart history every 0.35s
     this.historyTimer += dt;
     if (this.historyTimer >= 0.35) {
       this.historyTimer = 0;

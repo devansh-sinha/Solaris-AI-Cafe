@@ -60,6 +60,7 @@ class SustainableCafeApp {
     this.dashboard = new DashboardUI(this.engine, {
       onToggleFlows: (visible) => this.energyFlow.setVisible(visible),
       onSelectCameraPreset: (presetKey) => this.goToPreset(presetKey),
+      onSelectComponent: (compId) => this.selectComponent(compId),
       onPlaceOrder: () => this.placeOrder('Dashboard AI Order'),
       onQualityModeChange: (mode) => this.qualityMgr.setMode(mode),
       onExpandMobile: () => this.inspector.close()
